@@ -1,0 +1,25 @@
+import type {Career, Profile, Project, Match} from '../types';
+export const skillNames=['Python','JavaScript','React','HTML & CSS','TypeScript','SQL','Data Analysis','Machine Learning','Statistics','Data Visualization','Git','Figma','UI Design','UX Research','Node.js','REST APIs','Docker','Cloud Computing','Cybersecurity','Networking','Linux','Communication','Project Management','Deep Learning','TensorFlow','Excel','Power BI'];
+export const interests=['Artificial Intelligence','Data Science','Web Development','UI/UX Design','Cybersecurity','Cloud Computing','Mobile Development','Entrepreneurship'];
+export const levels=['Beginner','Foundational','Intermediate','Advanced','Expert'];
+export const careers:Career[]=[
+ {id:'data-scientist',title:'Data Scientist',category:'Data & AI',description:'Turn complex data into meaningful insights and predictive models.',color:'blue',icon:'chart',required:[{name:'Python',level:4},{name:'SQL',level:3},{name:'Statistics',level:3},{name:'Machine Learning',level:4},{name:'Data Visualization',level:3}]},
+ {id:'frontend',title:'Frontend Developer',category:'Engineering',description:'Build intuitive, responsive web experiences for real users.',color:'purple',icon:'code',required:[{name:'HTML & CSS',level:4},{name:'JavaScript',level:4},{name:'React',level:3},{name:'TypeScript',level:3},{name:'Git',level:3}]},
+ {id:'ai-engineer',title:'AI / ML Engineer',category:'Data & AI',description:'Design, train and deploy intelligent machine learning systems.',color:'teal',icon:'brain',required:[{name:'Python',level:4},{name:'Machine Learning',level:4},{name:'Deep Learning',level:3},{name:'TensorFlow',level:3},{name:'Docker',level:2}]},
+ {id:'ux',title:'UI/UX Designer',category:'Design',description:'Craft thoughtful digital products with user-centered design.',color:'pink',icon:'design',required:[{name:'Figma',level:4},{name:'UI Design',level:4},{name:'UX Research',level:3},{name:'Communication',level:3}]},
+ {id:'security',title:'Cybersecurity Analyst',category:'Security',description:'Identify digital threats and help protect applications and systems.',color:'orange',icon:'shield',required:[{name:'Cybersecurity',level:4},{name:'Networking',level:3},{name:'Linux',level:3},{name:'Python',level:2}]},
+ {id:'cloud',title:'Cloud Engineer',category:'Engineering',description:'Build and maintain reliable infrastructure in the cloud.',color:'green',icon:'cloud',required:[{name:'Cloud Computing',level:4},{name:'Linux',level:3},{name:'Docker',level:3},{name:'Networking',level:3}]}
+];
+export const sampleProfile:Profile={id:'demo',name:'Ayesha Khan',email:'student@skillnexus.demo',education:'BS Computer Science · Semester 5',bio:'Curious about AI, data and building solutions that make a difference.',skills:[{name:'Python',level:4},{name:'SQL',level:3},{name:'Statistics',level:3},{name:'Machine Learning',level:2},{name:'Data Analysis',level:3},{name:'Git',level:2},{name:'Communication',level:3},{name:'React',level:2}],interests:['Data Science','Artificial Intelligence','Web Development'],careerId:'data-scientist'};
+export const sampleProjects:Project[]=[
+ {id:'campus-ai',title:'Campus AI Assistant',description:'Build a smart assistant to help students find university resources, schedules and answers.',skills:['Python','Machine Learning','React'],owner:'Hamza Ali',members:3,category:'Artificial Intelligence'},
+ {id:'eco-track',title:'EcoTrack Dashboard',description:'Visualize campus energy usage and sustainability metrics in an interactive dashboard.',skills:['React','Data Visualization','SQL'],owner:'Sara Ahmed',members:2,category:'Data Science'},
+ {id:'design-lab',title:'Student Design Lab',description:'Redesign the student onboarding experience through research and prototyping.',skills:['Figma','UX Research','UI Design'],owner:'Zain Malik',members:4,category:'UI/UX Design'},
+ {id:'career-api',title:'Career Compass API',description:'Create a service for organizing job and internship opportunities.',skills:['Python','REST APIs','Docker'],owner:'Mariam Shah',members:2,category:'Web Development'},
+ {id:'secure-campus',title:'Secure Campus',description:'Prototype a campus security awareness and incident dashboard.',skills:['Cybersecurity','Networking','JavaScript'],owner:'Usman Raza',members:3,category:'Cybersecurity'}
+];
+export const sampleMatches:Match[]=[
+ {id:'hamza',name:'Hamza Ali',initials:'HA',education:'BS Software Engineering · Semester 6',skills:['React','Python','Machine Learning'],score:94,explanation:'Shared AI interests and complementary full-stack development skills.',color:'blue'},
+ {id:'sara',name:'Sara Ahmed',initials:'SA',education:'BS Data Science · Semester 5',skills:['SQL','Data Visualization','Statistics'],score:89,explanation:'Similar career goals and skills that complement your data science profile.',color:'pink'},
+ {id:'zain',name:'Zain Malik',initials:'ZM',education:'BS Computer Science · Semester 4',skills:['Figma','React','UI Design'],score:81,explanation:'Design expertise complements your programming background.',color:'teal'}
+];

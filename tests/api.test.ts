@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {request,ApiError,TOKEN_KEY} from '../src/lib/api';
+let token='sample-token',unauthorized=false;
+Object.defineProperty(globalThis,'sessionStorage',{value:{getItem:(key:string)=>key===TOKEN_KEY?token:null,removeItem:()=>{token=''}},configurable:true});
+Object.defineProperty(globalThis,'window',{value:{dispatchEvent:(e:Event)=>{if(e.type==='skillnexus:unauthorized')unauthorized=true}},configurable:true});
+globalThis.fetch=async (url,options)=>{assert.equal(url,'http://localhost:8000/api/profile');assert.equal((options?.headers as Record<string,string>).Authorization,'Bearer sample-token');return new Response(JSON.stringify({name:'Student'}),{status:200})};
+assert.deepEqual(await request('/profile'),{name:'Student'});
+globalThis.fetch=async()=>new Response(JSON.stringify({detail:[{loc:['body','email'],msg:'Invalid email'}]}),{status:422});
+await assert.rejects(request('/profile'),(e:ApiError)=>e.status===422&&e.fields.email==='Invalid email');
+globalThis.fetch=async()=>new Response(JSON.stringify({detail:'Unauthorized'}),{status:401});
+await assert.rejects(request('/profile'),(e:ApiError)=>e.status===401);
+assert.equal(token,'');assert.equal(unauthorized,true);
+globalThis.fetch=async()=>{throw new Error('Network')};
+await assert.rejects(request('/profile'),(e:ApiError)=>e.status===0);
+console.log('PASS: bearer header, base URL, validation errors, 401 invalid-session cleanup, and network error handling.');

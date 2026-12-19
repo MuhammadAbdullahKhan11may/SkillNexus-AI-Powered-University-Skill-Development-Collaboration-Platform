@@ -1,0 +1,12 @@
+export type Level = 1|2|3|4|5;
+export type Skill = {name:string; level:Level};
+export type Profile = {id:string; name:string; email:string; education:string; bio:string; skills:Skill[]; interests:string[]; careerId:string|null};
+export type Career = {id:string; title:string; description:string; category:string; required:Skill[]; color:string; icon:string};
+export type GapItem = {name:string; current:number; target:Level; status:'matched'|'below'|'missing'};
+export type GapResult = {careerId:string; careerTitle:string; percentage:number; items:GapItem[]; analyzedAt:string};
+export type RoadmapStep = {id:string; title:string; description:string; duration:string; resources:{title:string; url:string}[]; completed:boolean};
+export type Roadmap = {id:string; careerTitle:string; steps:RoadmapStep[]; source:'demo'|'ai'};
+export type Project = {id:string; title:string; description:string; skills:string[]; owner:string; members:number; category:string};
+export type Match = {id:string; name:string; initials:string; education:string; skills:string[]; score:number; explanation:string; color:string};
+export type Session = {access_token:string; user:Profile};
+export type Dashboard = {profile:Profile; gap:GapResult|null; roadmap:Roadmap|null; projects:Project[]; matches:Match[]};
