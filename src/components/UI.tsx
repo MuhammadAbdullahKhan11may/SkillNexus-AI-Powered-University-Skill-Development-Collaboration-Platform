@@ -13,6 +13,7 @@ export function ErrorState({message,retry}:{message:string;retry?:()=>void}){ret
 export function Empty({title,description,action}:{title:string;description:string;action?:ReactNode}){return <div className="data-state"><SearchX size={30}/><h3>{title}</h3><p>{description}</p>{action}</div>}
 export function Status({message,error=false}:{message:string;error?:boolean}){return message?<div role={error?'alert':'status'} className={'status '+(error?'bad':'good')}>{error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{message}</span></div>:null}
 export const initial=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join('');
-export function Avatar({name,color='purple'}:{name:string;color?:string}){return <span className={'avatar '+color}>{initial(name)}</span>}
+function isSafeAvatar(src?:string){return !!src&&(/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src)||(()=>{try{return ['https:','http:'].includes(new URL(src).protocol)}catch{return false}})())}
+export function Avatar({name,color='purple',src}:{name:string;color?:string;src?:string}){return isSafeAvatar(src)?<img className={'avatar avatar-img '+(color||'purple')} src={src} alt={name}/>:<span className={'avatar '+(color||'purple')}>{initial(name)}</span>}
 export function Tags({values}:{values:string[]}){return <div className="tags">{values.map(v=><span key={v}>{v}</span>)}</div>}
 export function Resource({url,title}:{url:string;title:string}){let valid=false;try{valid=['https:','http:'].includes(new URL(url).protocol)}catch{}return valid?<a className="resource" href={url} target="_blank" rel="noreferrer"><BookOpen size={15}/>{title}<ExternalLink size={13}/></a>:null}

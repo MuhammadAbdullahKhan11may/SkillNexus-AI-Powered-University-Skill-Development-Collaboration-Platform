@@ -18,8 +18,4 @@ export const sampleProjects:Project[]=[
  {id:'career-api',title:'Career Compass API',description:'Create a service for organizing job and internship opportunities.',skills:['Python','REST APIs','Docker'],owner:'Mariam Shah',members:2,category:'Web Development'},
  {id:'secure-campus',title:'Secure Campus',description:'Prototype a campus security awareness and incident dashboard.',skills:['Cybersecurity','Networking','JavaScript'],owner:'Usman Raza',members:3,category:'Cybersecurity'}
 ];
-export const sampleMatches:Match[]=[
- {id:'hamza',name:'Hamza Ali',initials:'HA',education:'BS Software Engineering · Semester 6',skills:['React','Python','Machine Learning'],score:94,explanation:'Shared AI interests and complementary full-stack development skills.',color:'blue'},
- {id:'sara',name:'Sara Ahmed',initials:'SA',education:'BS Data Science · Semester 5',skills:['SQL','Data Visualization','Statistics'],score:89,explanation:'Similar career goals and skills that complement your data science profile.',color:'pink'},
- {id:'zain',name:'Zain Malik',initials:'ZM',education:'BS Computer Science · Semester 4',skills:['Figma','React','UI Design'],score:81,explanation:'Design expertise complements your programming background.',color:'teal'}
-];
+export const sampleMatches:Match[]=[];

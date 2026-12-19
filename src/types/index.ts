@@ -1,6 +1,6 @@
 export type Level = 1|2|3|4|5;
 export type Skill = {name:string; level:Level};
-export type Profile = {id:string; name:string; email:string; education:string; bio:string; skills:Skill[]; interests:string[]; careerId:string|null};
+export type Profile = {id:string; name:string; email:string; education:string; bio:string; skills:Skill[]; interests:string[]; careerId:string|null; avatar?:string; avatarColor?:string};
 export type Career = {id:string; title:string; description:string; category:string; required:Skill[]; color:string; icon:string};
 export type GapItem = {name:string; current:number; target:Level; status:'matched'|'below'|'missing'};
 export type GapResult = {careerId:string; careerTitle:string; percentage:number; items:GapItem[]; analyzedAt:string};
