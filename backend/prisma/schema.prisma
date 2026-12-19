@@ -1,0 +1,324 @@
+// SkillNexus Prisma schema — approved Phase 2 data model (16 models).
+//
+// Database-level CHECK constraints (proficiency 1–5, percentages, counts) are
+// added by hand in the initial migration, because Prisma cannot express them.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  // The NestJS app compiles to CommonJS (official Nest 12 "ts" template).
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Prisma 7: the connection URL is configured in prisma.config.ts (DATABASE_URL).
+}
+
+enum AvatarColor {
+  purple
+  teal
+  orange
+  blue
+  pink
+  green
+
+  @@map("avatar_color")
+}
+
+enum GapStatus {
+  matched
+  below
+  missing
+
+  @@map("gap_status")
+}
+
+enum RoadmapSource {
+  demo
+  ai
+
+  @@map("roadmap_source")
+}
+
+enum RoadmapArchiveReason {
+  superseded
+  invalidated
+
+  @@map("roadmap_archive_reason")
+}
+
+// ───────────── Identity ─────────────
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique @db.VarChar(254)
+  passwordHash     String    @map("password_hash") @db.Text
+  deactivatedAt    DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  tokensValidAfter DateTime  @default(now()) @map("tokens_valid_after") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  profile             StudentProfile?
+  skills              UserSkill[]
+  interests           UserInterest[]
+  analyses            SkillGapAnalysis[]
+  roadmaps            Roadmap[]
+  projects            Project[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model StudentProfile {
+  userId            String      @id @map("user_id") @db.Uuid
+  name              String      @db.VarChar(100)
+  education         String      @default("") @db.VarChar(150)
+  bio               String      @default("") @db.VarChar(500)
+  avatar            String?     @db.Text
+  avatarColor       AvatarColor @default(purple) @map("avatar_color")
+  discoverable      Boolean     @default(false)
+  careerId          String?     @map("career_id") @db.VarChar(64)
+  currentAnalysisId String?     @unique @map("current_analysis_id") @db.Uuid
+  activeRoadmapId   String?     @unique @map("active_roadmap_id") @db.Uuid
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career          Career?           @relation(fields: [careerId], references: [id], onDelete: Restrict)
+  currentAnalysis SkillGapAnalysis? @relation("CurrentAnalysis", fields: [currentAnalysisId], references: [id], onDelete: SetNull)
+  activeRoadmap   Roadmap?          @relation("ActiveRoadmap", fields: [activeRoadmapId], references: [id], onDelete: SetNull)
+
+  @@index([careerId])
+  @@map("student_profiles")
+}
+
+// ───────────── Catalogues ─────────────
+
+model Skill {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(64)
+
+  userSkills    UserSkill[]
+  careerSkills  CareerSkill[]
+  projectSkills ProjectSkill[]
+  analysisItems SkillGapAnalysisItem[]
+
+  @@map("skills")
+}
+
+model Interest {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(64)
+
+  userInterests UserInterest[]
+  projects      Project[]
+
+  @@map("interests")
+}
+
+model Career {
+  id           String @id @db.VarChar(64) // existing slug, e.g. "data-scientist"
+  title        String @unique @db.VarChar(100)
+  description  String @db.VarChar(500)
+  category     String @db.VarChar(64)
+  color        String @db.VarChar(32)
+  icon         String @db.VarChar(32)
+  displayOrder Int    @unique @map("display_order") @db.SmallInt
+
+  requiredSkills CareerSkill[]
+  profiles       StudentProfile[]
+  analyses       SkillGapAnalysis[]
+
+  @@map("careers")
+}
+
+model CareerSkill {
+  careerId      String @map("career_id") @db.VarChar(64)
+  skillId       Int    @map("skill_id")
+  requiredLevel Int    @map("required_level") @db.SmallInt
+  position      Int    @db.SmallInt
+
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  skill  Skill  @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@id([careerId, skillId])
+  @@unique([careerId, position])
+  @@index([skillId])
+  @@map("career_skills")
+}
+
+// ───────────── Student data ─────────────
+
+model UserSkill {
+  userId   String @map("user_id") @db.Uuid
+  skillId  Int    @map("skill_id")
+  level    Int    @db.SmallInt
+  position Int    @db.SmallInt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@id([userId, skillId])
+  @@index([skillId, userId])
+  @@map("user_skills")
+}
+
+model UserInterest {
+  userId     String @map("user_id") @db.Uuid
+  interestId Int    @map("interest_id")
+  position   Int    @db.SmallInt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interest Interest @relation(fields: [interestId], references: [id], onDelete: Restrict)
+
+  @@id([userId, interestId])
+  @@index([interestId])
+  @@map("user_interests")
+}
+
+// ───────────── Skill-gap history ─────────────
+
+model SkillGapAnalysis {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  careerId      String    @map("career_id") @db.VarChar(64)
+  careerTitle   String    @map("career_title") @db.VarChar(100)
+  matchedCount  Int       @map("matched_count") @db.SmallInt
+  totalCount    Int       @map("total_count") @db.SmallInt
+  percentage    Int       @db.SmallInt
+  analyzedAt    DateTime  @default(now()) @map("analyzed_at") @db.Timestamptz(3)
+  invalidatedAt DateTime? @map("invalidated_at") @db.Timestamptz(3)
+
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career     Career                 @relation(fields: [careerId], references: [id], onDelete: Restrict)
+  items      SkillGapAnalysisItem[]
+  roadmaps   Roadmap[]
+  currentFor StudentProfile?        @relation("CurrentAnalysis")
+
+  @@index([userId, analyzedAt(sort: Desc)])
+  @@index([careerId])
+  @@map("skill_gap_analyses")
+}
+
+model SkillGapAnalysisItem {
+  analysisId   String    @map("analysis_id") @db.Uuid
+  position     Int       @db.SmallInt
+  skillId      Int       @map("skill_id")
+  skillName    String    @map("skill_name") @db.VarChar(64)
+  currentLevel Int       @map("current_level") @db.SmallInt
+  targetLevel  Int       @map("target_level") @db.SmallInt
+  status       GapStatus
+
+  analysis SkillGapAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  skill    Skill            @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@id([analysisId, position])
+  @@unique([analysisId, skillId])
+  @@index([skillId])
+  @@map("skill_gap_analysis_items")
+}
+
+// ───────────── Roadmaps ─────────────
+
+model Roadmap {
+  id            String                @id @default(uuid()) @db.Uuid
+  userId        String                @map("user_id") @db.Uuid
+  analysisId    String                @map("analysis_id") @db.Uuid
+  careerTitle   String                @map("career_title") @db.VarChar(100)
+  source        RoadmapSource
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  archivedAt    DateTime?             @map("archived_at") @db.Timestamptz(3)
+  archiveReason RoadmapArchiveReason? @map("archive_reason")
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis  SkillGapAnalysis @relation(fields: [analysisId], references: [id], onDelete: Restrict)
+  steps     RoadmapStep[]
+  activeFor StudentProfile?  @relation("ActiveRoadmap")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([analysisId])
+  @@map("roadmaps")
+}
+
+model RoadmapStep {
+  id          String    @id @default(uuid()) @db.Uuid
+  roadmapId   String    @map("roadmap_id") @db.Uuid
+  position    Int       @db.SmallInt
+  title       String    @db.VarChar(200)
+  description String    @db.Text
+  duration    String    @db.VarChar(50)
+  completed   Boolean   @default(false)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  roadmap   Roadmap           @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  resources RoadmapResource[]
+
+  @@unique([roadmapId, position])
+  @@map("roadmap_steps")
+}
+
+model RoadmapResource {
+  id       String @id @default(uuid()) @db.Uuid
+  stepId   String @map("step_id") @db.Uuid
+  position Int    @db.SmallInt
+  title    String @db.VarChar(200)
+  url      String @db.VarChar(2048)
+
+  step RoadmapStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([stepId, position])
+  @@map("roadmap_resources")
+}
+
+// ───────────── Projects ─────────────
+
+model Project {
+  id          String   @id @default(uuid()) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  categoryId  Int      @map("category_id")
+  title       String   @db.VarChar(100)
+  description String   @db.VarChar(2000)
+  memberCount Int      @default(1) @map("member_count")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner    User           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  category Interest       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  skills   ProjectSkill[]
+
+  @@index([createdAt(sort: Desc), id])
+  @@index([ownerId])
+  @@index([categoryId])
+  @@map("projects")
+}
+
+model ProjectSkill {
+  projectId String @map("project_id") @db.Uuid
+  skillId   Int    @map("skill_id")
+  position  Int    @db.SmallInt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@id([projectId, skillId])
+  @@index([skillId])
+  @@map("project_skills")
+}
+
+// ───────────── Password recovery ─────────────
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}

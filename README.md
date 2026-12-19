@@ -3,9 +3,34 @@
 
 A responsive, student-focused React + Vite + TypeScript frontend based on the University SkillHub MVP and the supplied frontend implementation guide. It uses an original visual design informed by the reference's light dashboard, navy navigation, violet accents, progress cards, and clean hierarchy. On small screens it becomes an app-style interface with a bottom navigation bar and a slide-out menu.
 
+## Project status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1–2 | Requirements analysis, database design | Done |
+| 3 | NestJS backend: auth, profiles, skills, skill-gap analysis, roadmaps, projects, matching, dashboard | **Done** ([completion report](docs/PHASE3_COMPLETION_REPORT.md)) |
+| 4 | Connect this frontend to the backend | Not started |
+| 5 | Gemini AI roadmap generation (separate teammate) | Not started |
+| 6 | Integration/E2E testing, security review, stabilization | Not started |
+
+The next phases are described in the [handover roadmap](docs/HANDOVER_ROADMAP.md). **Until Phase 4, the frontend runs in demo mode only**, and its live mode has not yet been tested against the backend.
+
+## Architecture
+
+```
+React 19 + Vite SPA  ──HTTP/JSON, Bearer JWT──▶  NestJS API (/api, port 8000)  ──Prisma 7 + adapter-pg──▶  PostgreSQL
+(repo root)                                      (backend/)                                                (skillnexus)
+                                                        │
+                                                        └─ ROADMAP_GENERATOR provider ─▶ Gemini integration (Phase 5, not yet connected)
+```
+
+- **Frontend** (repo root): React 19, TypeScript, React Router and custom CSS. `src/services/` holds one API module per feature, plus a demo adapter that works without a backend.
+- **Backend** (`backend/`): NestJS, PostgreSQL, Prisma 7, JWT (HS256) and bcrypt, with Swagger at `/api/docs`. It owns all scoring, validation, ownership checks and persistence. Setup is in [backend/README.md](backend/README.md).
+- **AI**: the browser never calls Gemini. The backend exposes a provider interface that the AI integration plugs into (Phase 5).
+
 ## Getting started on Windows (VS Code / PowerShell)
 
-1. Extract the ZIP and open the `SkillNexus` folder in VS Code.
+1. Clone the repository and open it in VS Code. To run the backend as well, follow [backend/README.md](backend/README.md).
 2. Install Node.js 22 LTS or a compatible newer version.
 3. Run:
 
@@ -22,8 +47,8 @@ npm run dev
 
 Demo mode creates a temporary session and stores demo profile/project/roadmap state locally in the browser, never stores passwords, and does not contact a backend. The Explore Demo action resets the sample profile. A simulated signup creates an interactive profile but not a reusable authenticated account. To reset demo data, clear this site's storage or enter the sample demo again. Real authentication must come from the API.
 
-### Quick run without installing dependencies
-The included `dist/` directory is a prebuilt static SPA. Deploy it to any static host configured to rewrite non-file routes to `index.html`. Static opening through `file://` is not supported. For development use the commands above.
+### Static build
+`npm run build` produces `dist/` (not committed): a static SPA. Deploy it to any static host that rewrites non-file routes to `index.html`. Opening it through `file://` is not supported.
 
 ## Mobile / app interface
 - At smartphone widths, the sidebar becomes a slide-out drawer and main destinations appear in a bottom navigation bar.
@@ -61,7 +86,7 @@ VITE_API_BASE_URL=http://localhost:8000/api
 
 Restart Vite after changing configuration. In live mode, all business requests use `src/lib/api.ts` (central base URL, bearer token, 401 handling and API field errors). Auth state is shared through `src/app/auth.tsx`. The app stores the access token in sessionStorage for the supplied bearer-token design; for production, consider a server-backed secure HttpOnly-cookie session or a short-lived token with appropriate refresh and CSRF protections according to your backend architecture. Do not place the Gemini API key or any secret in Vite environment variables.
 
-The PDF screenshot defines route behavior but does not specify all exact backend response fields and HTTP paths. The following are **proposed integration contracts**, not claims about an existing backend. Adapt the feature API modules and response types to your own FastAPI endpoints if they differ.
+The NestJS backend in `backend/` implements every route below with these shapes, and its errors use the `{detail}` format that `src/lib/api.ts` parses. It also offers more routes (history, account deactivation and reactivation, password reset, catalogue, recommendations): see Swagger at `/api/docs` and [backend/README.md](backend/README.md#endpoints). Wiring the frontend to these routes and verifying them end to end is Phase 4. Live mode has **not** yet been tested against the backend.
 
 | Method | API path | Request body / response |
 | --- | --- | --- |
@@ -85,7 +110,7 @@ The PDF screenshot defines route behavior but does not specify all exact backend
 
 Response types are in `src/types/index.ts`; proficiency levels are integers 1–5.
 
-The browser does **not** call Gemini. In live mode, the backend must calculate authoritative readiness and matching scores, call Gemini, validate AI output, and persist results. The demo adapter uses sample fixtures and an illustrative gap computation solely for the standalone demo; all sample roadmap and match data are labelled. In production the backend should invalidate outdated analysis/roadmaps when skills or target career change, validate every input and ownership, enforce user-specific data isolation, and allow only authorized origins in CORS. The frontend route guard is a UX feature, not backend access control.
+The browser does **not** call Gemini. The backend calculates authoritative readiness and matching scores, and validates and persists roadmaps. AI generation (`POST /roadmaps/generate`) returns 503 until the Phase 5 integration is plugged in. The demo adapter uses sample fixtures and an illustrative gap computation solely for the standalone demo; all sample roadmap and match data are labelled. In production the backend should invalidate outdated analysis/roadmaps when skills or target career change, validate every input and ownership, enforce user-specific data isolation, and allow only authorized origins in CORS. The frontend route guard is a UX feature, not backend access control.
 
 ### Structure
 ```
@@ -101,7 +126,8 @@ SkillNexus/
     main.tsx           React entry point and routes
     styles.css         Desktop/tablet/mobile design
   tests/               Mock-service & API tests; browser smoke script
-  dist/                Built production assets
+  backend/             NestJS + Prisma API (see backend/README.md)
+  docs/                Phase 3 completion report, handover roadmap
   package.json
   package-lock.json
   .env.example
@@ -143,4 +169,3 @@ The script attempts the complete demo workflow, screenshots desktop and mobile d
 ## Production build / deploy
 
 Run `npm run build` and deploy `dist/`. Configure SPA rewrites for the router (a Vercel rewrite file is included). Set the Vite environment variables before building. Use HTTPS, backend authorization, proper session handling, and server-side Gemini credentials. The responsive interface is web-first, not a native mobile binary.
-

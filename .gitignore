@@ -1,5 +1,39 @@
+# Dependencies
 node_modules/
+
+# Build output and generated code
 dist/
+build/
+coverage/
+*.tsbuildinfo
+backend/src/generated/
+
+# Environment files: never commit secrets. Only the placeholder templates are tracked.
 .env
-.env.local
+.env.*
+!.env.example
+
+# Logs and temporary files
 *.log
+npm-debug.log*
+logs/
+tmp/
+*.tmp
+
+# Browser smoke-test output (tests/browser-smoke.py writes these to the working directory)
+/dashboard-desktop.png
+/dashboard-mobile.png
+__pycache__/
+
+# Local databases and keys
+*.db
+*.sqlite
+*.pem
+*.key
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
