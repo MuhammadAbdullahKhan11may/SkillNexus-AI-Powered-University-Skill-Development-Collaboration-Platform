@@ -2,7 +2,7 @@
 
 REST API for SkillNexus, built with NestJS 12, TypeScript, PostgreSQL and Prisma 7.
 
-**Status: Phase 3 complete (3.1–3.8).** Authentication and accounts, student profiles, skills and interests, the catalogue, skill-gap analysis with history, roadmaps with progress tracking, projects, teammate matching and the dashboard are implemented and covered by tests. The frontend is **not yet connected** (Phase 4), and AI roadmap generation is **not yet plugged in** (Phase 5). See [docs/PHASE3_COMPLETION_REPORT.md](../docs/PHASE3_COMPLETION_REPORT.md) and [docs/HANDOVER_ROADMAP.md](../docs/HANDOVER_ROADMAP.md).
+**Status: Phase 3 complete (3.1–3.8).** Authentication and accounts, student profiles, skills and interests, the catalogue, skill-gap analysis with history, roadmaps with progress tracking, projects, teammate matching and the dashboard are implemented and covered by tests. The frontend is **not yet connected** (Phase 4), and AI roadmap generation with Google Gemini is **plugged in** (Phase 5). See [docs/PHASE3_COMPLETION_REPORT.md](../docs/PHASE3_COMPLETION_REPORT.md) and [docs/HANDOVER_ROADMAP.md](../docs/HANDOVER_ROADMAP.md).
 
 ## Requirements
 
@@ -94,7 +94,9 @@ The full, typed contract is in Swagger (`/api/docs`). 🔒 = requires `Authoriza
 
 ### AI roadmap generation boundary
 
-`POST /api/roadmaps/generate` calls the `ROADMAP_GENERATOR` provider (`src/roadmaps/roadmap-generator.ts`). The default returns a retryable 503 and generates nothing. The AI integration registers its own implementation, which receives the current analysis, skills and interests and returns `{ careerId?, steps[] }`; the backend validates and persists it. `POST /api/roadmaps` accepts the same validated payload directly.
+`POST /api/roadmaps/generate` calls the `ROADMAP_GENERATOR` provider (`src/roadmaps/roadmap-generator.ts`). When `GEMINI_API_KEY` and `GEMINI_MODEL` are set, the provider is the Gemini implementation in `src/roadmaps/ai/`; otherwise it returns a retryable 503 and generates nothing. The generator receives the current skill-gap analysis, builds a prompt from skill names and levels only (no personal data), asks Gemini for structured JSON, validates it, removes HTML, keeps only links from the allowed list in `src/roadmaps/ai/resources.ts`, and returns `{ steps[] }`. The backend validates it again and saves it with source `ai`.
+
+Behaviour: one repair retry if the JSON is invalid; up to two retries when Gemini reports temporary overload (503); a 60 second timeout per call; a 503 with a safe message on any failure, with nothing saved; a 409 when every skill already meets the target. `GEMINI_FALLBACK_MODEL` is used only when the main model returns an error, not when it is slow. Generation can take up to 60 seconds. `POST /api/roadmaps` still accepts a validated payload directly.
 
 ### Password reset e-mails
 
@@ -113,6 +115,9 @@ Variables are validated at startup, and the process refuses to start if any are 
 | `JWT_SECRET` | **yes** | – | ≥ 32 characters; signs access tokens (HS256, 24 h) |
 | `CORS_ORIGINS` | in production | `http://localhost:5173` | Comma-separated exact origins; wildcards are rejected |
 | `SWAGGER_ENABLED` | no | `true` (`false` in production) | |
+| `GEMINI_API_KEY` | for AI roadmaps | – | Server-side only. Without it (or `GEMINI_MODEL`) `/api/roadmaps/generate` returns 503. Never commit it. |
+| `GEMINI_MODEL` | for AI roadmaps | – | Exact model ID that is available to your key |
+| `GEMINI_FALLBACK_MODEL` | no | – | Second model ID, tried when the first returns an error |
 
 ## Error contract
 
@@ -144,7 +149,7 @@ Every error response uses the FastAPI-style shape the frontend parses (`src/lib/
 
 See [docs/PHASE3_COMPLETION_REPORT.md](../docs/PHASE3_COMPLETION_REPORT.md#known-limitations) for the full list. In short:
 
-- `POST /api/roadmaps/generate` returns 503 until the AI generator is registered (Phase 5).
+- `POST /api/roadmaps/generate` returns 503 if the Gemini key or model is not set, if Gemini stays overloaded after retries, or if the AI output is invalid. Nothing is saved in those cases.
 - There is no e-mail provider; password-reset links are only logged, and only outside production.
 - Logout is stateless, and there is no general rate limiting.
 - By decision, projects cannot be edited or deleted and have no status field.
