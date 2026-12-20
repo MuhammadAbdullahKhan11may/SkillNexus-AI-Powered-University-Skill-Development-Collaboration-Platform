@@ -9,11 +9,11 @@ A responsive, student-focused React + Vite + TypeScript frontend based on the Un
 | --- | --- | --- |
 | 1–2 | Requirements analysis, database design | Done |
 | 3 | NestJS backend: auth, profiles, skills, skill-gap analysis, roadmaps, projects, matching, dashboard | **Done** ([completion report](docs/PHASE3_COMPLETION_REPORT.md)) |
-| 4 | Connect this frontend to the backend | Not started |
-| 5 | Gemini AI roadmap generation (separate teammate) | Not started |
-| 6 | Integration/E2E testing, security review, stabilization | Not started |
+| 4 | Connect this frontend to the backend | API wiring available; end-to-end verification pending |
+| 5 | Gemini AI roadmap generation | **Implemented and tested locally** |
+| 6 | Integration/E2E testing, security review, stabilization | In progress |
 
-The next phases are described in the [handover roadmap](docs/HANDOVER_ROADMAP.md). **Until Phase 4, the frontend runs in demo mode only**, and its live mode has not yet been tested against the backend.
+The [handover roadmap](docs/HANDOVER_ROADMAP.md) describes the remaining integration work. The frontend supports standalone demo mode and live API mode. The Gemini backend integration has been tested locally; full frontend-to-backend verification and hosted deployment remain pending.
 
 ## Architecture
 
@@ -21,12 +21,12 @@ The next phases are described in the [handover roadmap](docs/HANDOVER_ROADMAP.md
 React 19 + Vite SPA  ──HTTP/JSON, Bearer JWT──▶  NestJS API (/api, port 8000)  ──Prisma 7 + adapter-pg──▶  PostgreSQL
 (repo root)                                      (backend/)                                                (skillnexus)
                                                         │
-                                                        └─ ROADMAP_GENERATOR provider ─▶ Gemini integration (Phase 5, not yet connected)
+                                                        └─ ROADMAP_GENERATOR provider ─▶ Google Gemini API (configured server-side)
 ```
 
 - **Frontend** (repo root): React 19, TypeScript, React Router and custom CSS. `src/services/` holds one API module per feature, plus a demo adapter that works without a backend.
 - **Backend** (`backend/`): NestJS, PostgreSQL, Prisma 7, JWT (HS256) and bcrypt, with Swagger at `/api/docs`. It owns all scoring, validation, ownership checks and persistence. Setup is in [backend/README.md](backend/README.md).
-- **AI**: the browser never calls Gemini. The backend exposes a provider interface that the AI integration plugs into (Phase 5).
+- **AI**: the browser never calls Gemini. The NestJS `ROADMAP_GENERATOR` provider uses Google Gemini when configured, validates generated roadmaps and persists them through the backend.
 
 ## Getting started on Windows (VS Code / PowerShell)
 
@@ -86,7 +86,7 @@ VITE_API_BASE_URL=http://localhost:8000/api
 
 Restart Vite after changing configuration. In live mode, all business requests use `src/lib/api.ts` (central base URL, bearer token, 401 handling and API field errors). Auth state is shared through `src/app/auth.tsx`. The app stores the access token in sessionStorage for the supplied bearer-token design; for production, consider a server-backed secure HttpOnly-cookie session or a short-lived token with appropriate refresh and CSRF protections according to your backend architecture. Do not place the Gemini API key or any secret in Vite environment variables.
 
-The NestJS backend in `backend/` implements every route below with these shapes, and its errors use the `{detail}` format that `src/lib/api.ts` parses. It also offers more routes (history, account deactivation and reactivation, password reset, catalogue, recommendations): see Swagger at `/api/docs` and [backend/README.md](backend/README.md#endpoints). Wiring the frontend to these routes and verifying them end to end is Phase 4. Live mode has **not** yet been tested against the backend.
+The NestJS backend in `backend/` implements every route below with these shapes, and its errors use the `{detail}` format that `src/lib/api.ts` parses. It also offers more routes (history, account deactivation and reactivation, password reset, catalogue, recommendations): see Swagger at `/api/docs` and [backend/README.md](backend/README.md#endpoints). The frontend supports these live API routes; end-to-end verification of the complete live flow is pending.
 
 | Method | API path | Request body / response |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ The NestJS backend in `backend/` implements every route below with these shapes,
 
 Response types are in `src/types/index.ts`; proficiency levels are integers 1–5.
 
-The browser does **not** call Gemini. The backend calculates authoritative readiness and matching scores, and validates and persists roadmaps. AI generation (`POST /roadmaps/generate`) returns 503 until the Phase 5 integration is plugged in. The demo adapter uses sample fixtures and an illustrative gap computation solely for the standalone demo; all sample roadmap and match data are labelled. In production the backend should invalidate outdated analysis/roadmaps when skills or target career change, validate every input and ownership, enforce user-specific data isolation, and allow only authorized origins in CORS. The frontend route guard is a UX feature, not backend access control.
+The browser does **not** call Gemini. The backend calculates authoritative readiness and matching scores, and validates and persists roadmaps. AI generation (`POST /roadmaps/generate`) is enabled when the backend has a valid Gemini key and model; unavailable or failed generation returns HTTP 503. The demo adapter uses sample fixtures and an illustrative gap computation solely for the standalone demo; all sample roadmap and match data are labelled. In production the backend should invalidate outdated analysis/roadmaps when skills or target career change, validate every input and ownership, enforce user-specific data isolation, and allow only authorized origins in CORS. The frontend route guard is a UX feature, not backend access control.
 
 ### Structure
 ```
@@ -165,6 +165,44 @@ The script attempts the complete demo workflow, screenshots desktop and mobile d
 - [ ] Search suggested teammates.
 - [ ] Sign out and attempt to access /dashboard. Verify redirect to /login.
 - [ ] In live mode, connect backend; verify authentication, API schema alignment, server-authoritative scores, loading/error states and invalid-token behavior.
+
+## AI-powered roadmap generation
+
+The Gemini implementation is in `backend/src/roadmaps/ai/`. It builds a personalized learning plan from a student's career and skill-gap analysis, returns structured steps with learning durations and resources, validates the JSON with Zod, strips HTML, and filters resource URLs against an approved list. The backend validates the output again and saves it in PostgreSQL.
+
+### Backend setup
+
+Follow [backend/README.md](backend/README.md) for PostgreSQL, migrations, seeding and authentication. From the repository root, install the backend dependencies:
+
+```powershell
+cd backend
+npm ci
+```
+
+Add these settings to the existing `backend/.env` (do not overwrite database or JWT settings):
+
+```dotenv
+GEMINI_API_KEY=your_private_key
+GEMINI_MODEL=your_available_model_id
+# Optional: GEMINI_FALLBACK_MODEL=your_alternate_model_id
+```
+
+Use an exact model ID accessible to your key. Keep the Gemini key and all other secrets on the server, out of `VITE_` variables and Git. The module uses `@google/genai` and `zod`, already listed in the backend dependencies.
+
+### API workflow and reliability
+
+1. Authenticate and obtain a bearer access token.
+2. `POST /api/skill-gap/analyze` with a selected `careerId`.
+3. `POST /api/roadmaps/generate` with no request body.
+4. `GET /api/roadmaps/latest` to retrieve the saved roadmap.
+
+The generator allows 60 seconds per provider call, retries temporary overload up to twice, and makes one repair attempt if the JSON is invalid. Total request duration may exceed 60 seconds if there are retries. The optional fallback model is used on provider overload; it does not remove the timeout. If AI generation fails, show a retry state rather than presenting demo content as live AI.
+
+### Verification
+
+The local backend build and tests passed after the timeout change: 101 tests passed, 0 failed, and 58 skipped. A live `POST /api/roadmaps/generate` request returned HTTP 201 with a Data Scientist roadmap. The additional realistic-skills test, explicit saved-response `source` check and full live frontend flow remain to be verified. No production deployment is claimed.
+
+For implementation notes, see [INTEGRATION.md](INTEGRATION.md) and [backend/README.md](backend/README.md).
 
 ## Production build / deploy
 
