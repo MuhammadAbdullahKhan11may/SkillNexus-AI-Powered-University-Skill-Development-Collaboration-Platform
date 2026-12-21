@@ -72,7 +72,7 @@ Integration tests use a separate database, `skillnexus_test`, never the developm
 
 1. Create it once (the app role needs `CREATEDB`): `CREATE DATABASE skillnexus_test OWNER skillnexus_user;`
 2. Put `TEST_DATABASE_URL=postgresql://…/skillnexus_test` in the git-ignored `backend/.env.test` (or the environment).
-3. Migrate and seed it: run `prisma migrate deploy` and `npm run db:seed` with `DATABASE_URL` set to the test URL (an already-set variable wins over `.env`).
+3. Migrate and seed it: run `prisma migrate deploy` and `npm run db:seed` with **both** `DIRECT_URL` and `DATABASE_URL` set to the test URL in the shell (an already-set variable wins over `.env`). Migrate and seed prefer `DIRECT_URL`, so overriding only `DATABASE_URL` would still target whatever `DIRECT_URL` in `.env` points at.
 
 `test/utils/test-db.ts` refuses to connect, write or clean up unless both the URL and the live server report exactly `skillnexus_test`. Each suite only creates and removes users under its own `@<suite>.e2e.test` e-mail domain. Test files run serially (`maxWorkers: 1`).
 
@@ -110,7 +110,8 @@ Variables are validated at startup, and the process refuses to start if any are 
 | --- | --- | --- | --- |
 | `NODE_ENV` | no | `development` | `development` \| `production` \| `test` |
 | `PORT` | no | `8000` | |
-| `DATABASE_URL` | **yes** | – | `postgresql://…` |
+| `DATABASE_URL` | **yes** | – | `postgresql://…`. The connection the running API uses. On Neon: the **pooled** endpoint (`-pooler` host) with the least-privilege app role |
+| `DIRECT_URL` | no | falls back to `DATABASE_URL` | Used only by the Prisma CLI (`migrate`) and `npm run db:seed`, never by the API. On Neon: the **direct** endpoint (no `-pooler`) with the database owner role; migrations need it for their advisory lock. Leave blank locally. A blank value counts as unset |
 | `TEST_DATABASE_URL` | for integration tests | – | In `backend/.env.test`; database name must be exactly `skillnexus_test` |
 | `JWT_SECRET` | **yes** | – | ≥ 32 characters; signs access tokens (HS256, 24 h) |
 | `CORS_ORIGINS` | in production | `http://localhost:5173` | Comma-separated exact origins; wildcards are rejected |

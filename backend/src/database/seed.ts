@@ -12,7 +12,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { CAREERS, INTEREST_NAMES, SKILL_NAMES } from './catalogue';
 
+/** Interactive-transaction timeout for the seed (Prisma's default is 5000 ms). */
+export const SEED_TRANSACTION_TIMEOUT_MS = 30_000;
+
 export async function seedCatalogue(prisma: PrismaClient): Promise<void> {
+  // About 70 sequential queries run in one transaction. Prisma's default 5 s
+  // limit is too short over a high-latency link (e.g. to a distant Neon region).
   await prisma.$transaction(async (tx) => {
     // Sequential upserts keep auto-increment ids in catalogue order on first run.
     for (const name of SKILL_NAMES) {
@@ -49,14 +54,15 @@ export async function seedCatalogue(prisma: PrismaClient): Promise<void> {
         });
       }
     }
-  });
+  }, { timeout: SEED_TRANSACTION_TIMEOUT_MS });
 }
 
 async function main(): Promise<void> {
   const envFile = join(__dirname, '..', '..', '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error('DATABASE_URL is not set.');
+  // Prefer the direct (non-pooled) connection, like the Prisma CLI in prisma.config.ts.
+  const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
+  if (!connectionString) throw new Error('Neither DIRECT_URL nor DATABASE_URL is set.');
 
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {

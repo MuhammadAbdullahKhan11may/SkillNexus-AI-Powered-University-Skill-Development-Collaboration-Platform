@@ -15,5 +15,8 @@ export default defineConfig({
   migrations: { path: 'prisma/migrations', seed: 'npm run db:seed' },
   // Read directly (not via env()) so `prisma generate` / `prisma validate`
   // work without a database URL; migrate commands fail clearly if it is unset.
-  datasource: { url: process.env.DATABASE_URL },
+  // The CLI (migrate, seed) prefers DIRECT_URL: a non-pooled connection, which
+  // migrations need for their advisory lock. A blank DIRECT_URL counts as unset.
+  // The running app always uses DATABASE_URL (see src/prisma/prisma.service.ts).
+  datasource: { url: process.env.DIRECT_URL || process.env.DATABASE_URL },
 });
